@@ -10,10 +10,16 @@ public class RestClientConfig {
 
 
     private final String gatewayUrl;
-    private final String GATEWAY_SECRET = "ClaveUltraSecretaEInviolableParaLaMunicipalidad2026!";
+    private final String reservasUrl;
+    private final String reservasSecret;
 
-    public RestClientConfig(@Value("${PAGOS_GATEWAY_URL:http://localhost:8080}") String gatewayUrl) {
+    public RestClientConfig(
+            @Value("${PAGOS_GATEWAY_URL:http://localhost:8080}") String gatewayUrl,
+            @Value("${PAGOS_RESERVAS_URL:http://localhost:8084}") String reservasUrl,
+            @Value("${PAGOS_RESERVAS_SECRET:}") String reservasSecret) {
         this.gatewayUrl = gatewayUrl;
+        this.reservasUrl = reservasUrl;
+        this.reservasSecret = reservasSecret;
     }
 
     @Bean(name = "restClientCancha")
@@ -21,16 +27,15 @@ public class RestClientConfig {
         return RestClient.builder()
                 .baseUrl(gatewayUrl)
                 .requestInterceptor(new JwtInterceptor())
-                .defaultHeader("X-Gateway-Secret", GATEWAY_SECRET) 
                 .build();
     }
 
     @Bean(name = "restClientReservas")
     public RestClient restClientReservas() {
         return RestClient.builder()
-                .baseUrl(gatewayUrl)
+                .baseUrl(reservasUrl)
                 .requestInterceptor(new JwtInterceptor())
-                .defaultHeader("X-Gateway-Secret", GATEWAY_SECRET)
+                .defaultHeader("X-Pagos-Reservas-Secret", reservasSecret)
                 .build();
     }
 }

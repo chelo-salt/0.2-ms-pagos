@@ -9,6 +9,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.server.ResponseStatusException;
 
 import cl.municipalidad.pagos.dto.DtoApiError;
 import jakarta.servlet.http.HttpServletRequest;
@@ -53,6 +54,16 @@ public class GlobalExceptionHandler {
         error.setFechaHora(LocalDateTime.now());
 
         return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(error);
+    }
+
+    @ExceptionHandler(ResponseStatusException.class)
+    public ResponseEntity<DtoApiError> handleResponseStatus(ResponseStatusException ex, HttpServletRequest request) {
+        DtoApiError error = new DtoApiError();
+        error.setCodigoEstado(ex.getStatusCode().value());
+        error.setMensaje(ex.getReason());
+        error.setDetalle("Error originado en la ruta: " + request.getRequestURI());
+        error.setFechaHora(LocalDateTime.now());
+        return ResponseEntity.status(ex.getStatusCode()).body(error);
     }
 
     @ExceptionHandler(IllegalArgumentException.class)

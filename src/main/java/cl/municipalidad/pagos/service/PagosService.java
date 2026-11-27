@@ -5,6 +5,7 @@ import java.time.LocalDate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.client.HttpClientErrorException;
+import org.springframework.web.server.ResponseStatusException;
 
 import cl.municipalidad.pagos.client.CanchaClient;
 import cl.municipalidad.pagos.client.ReservasClient;
@@ -61,6 +62,12 @@ public class PagosService {
             } catch (HttpClientErrorException.NotFound e) {
                 log.error("[CRÍTICO] La reserva ID {} no existe en ms-reservas.", request.getIdReserva());
                 throw new ResourceNotFoundException("No se pudo procesar el pago porque la reserva especificada no existe.");
+            } catch (HttpClientErrorException.Forbidden e) {
+                throw new ResponseStatusException(org.springframework.http.HttpStatus.FORBIDDEN,
+                        "No tienes autorización para pagar esta reserva");
+            } catch (HttpClientErrorException.Conflict e) {
+                throw new ResponseStatusException(org.springframework.http.HttpStatus.CONFLICT,
+                        "La reserva debe estar pendiente de pago");
             } catch (Exception error) {
                 log.error("[CRÍTICO] Pago cancelado. Falló la comunicación con ms-reservas para ID: {}. Detalle: {}", request.getIdReserva(), error.getMessage());
                 

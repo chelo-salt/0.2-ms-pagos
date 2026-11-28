@@ -71,9 +71,17 @@ public class WebpayService {
             nuevo.setNombreCancha(reserva.nombreCanchaForaneo() == null
                     ? "Cancha " + reserva.idCancha() : reserva.nombreCanchaForaneo());
             int descuento = Math.max("SANMIGUEL".equals(reserva.cupon()) ? 10 : 0, reservas.descuentoBeneficio());
-            int montoBloque = monto - (int) Math.round(monto * (descuento / 100.0));
+            int montoBloque = conDescuento(monto, descuento);
+            int total = Math.multiplyExact(montoBloque, bloques.size());
+            for (var bloque : bloques) {
+                for (var implemento : bloque.implementos()) {
+                    int precio = conDescuento(implemento.precioUnitario(), descuento);
+                    total = Math.addExact(total, Math.multiplyExact(precio, implemento.cantidad()));
+                    nuevo.setDescuentoEquipamiento(descuento);
+                }
+            }
             nuevo.setMontoPorBloque(montoBloque);
-            nuevo.setMonto(Math.multiplyExact(montoBloque, bloques.size()));
+            nuevo.setMonto(total);
             return intentos.saveAndFlush(nuevo);
         });
         boolean renovar = intento.getToken() == null || intento.isRechazado();
@@ -131,7 +139,10 @@ public class WebpayService {
                 intento.getNombreCancha(), LocalDate.now(ZoneId.of("America/Santiago")));
         intento.setPagoId(pagos.saveAndFlush(pago).getId());
         try {
-            if (intento.getMontoPorBloque() == null) reservas.confirmarReserva(intento.getReservaId(), orden);
+            if (intento.getDescuentoEquipamiento() != null) {
+                reservas.confirmarReservaMixta(intento.getReservaId(), orden, intento.getMontoPorBloque(), intento.getDescuentoEquipamiento());
+            }
+            else if (intento.getMontoPorBloque() == null) reservas.confirmarReserva(intento.getReservaId(), orden);
             else reservas.confirmarReserva(intento.getReservaId(), orden, intento.getMontoPorBloque());
         } catch (HttpClientErrorException.Conflict error) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Webpay aprobó el pago de prueba, pero la reserva ya no está vigente.");
@@ -143,6 +154,10 @@ public class WebpayService {
         if (!habilitado()) {
             throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Webpay de prueba no está configurado.");
         }
+    }
+
+    private int conDescuento(int precio, int porcentaje) {
+        return precio - (int) Math.round(precio * (porcentaje / 100.0));
     }
 
     public record Inicio(String url, String token, String ordenConfirmada) {}

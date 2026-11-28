@@ -52,6 +52,14 @@ public class ReservasClient {
                 .retrieve().toBodilessEntity();
     }
 
+    public void confirmarReservaMixta(Long idReserva, String orden, int montoPorBloque, int descuento) {
+        restClientReservas.put().uri("/api/v1/reservas/internal/{id}/confirmar-pago", idReserva)
+                .header("X-Referencia-Pago", orden)
+                .header("X-Monto-Por-Bloque", Integer.toString(montoPorBloque))
+                .header("X-Descuento-Porcentaje", Integer.toString(descuento))
+                .retrieve().toBodilessEntity();
+    }
+
     public List<Reserva> consultarReservas(Long usuario) {
         return restClientReservas.get()
                 .uri("/api/v1/reservas/usuario/{id}", usuario)
@@ -59,7 +67,17 @@ public class ReservasClient {
                 .body(new ParameterizedTypeReference<List<Reserva>>() {});
     }
 
-    public record Reserva(Long idReserva, Long idCancha, String nombreCanchaForaneo, String estadoReserva, String cupon, String carrito) {
+    public record Implemento(int cantidad, int precioUnitario) {}
+
+    public record Reserva(Long idReserva, Long idCancha, String nombreCanchaForaneo, String estadoReserva,
+                          String cupon, String carrito, List<Implemento> implementos) {
+        public Reserva {
+            if (implementos == null) implementos = List.of();
+        }
+
+        public Reserva(Long idReserva, Long idCancha, String nombreCanchaForaneo, String estadoReserva, String cupon, String carrito) {
+            this(idReserva, idCancha, nombreCanchaForaneo, estadoReserva, cupon, carrito, List.of());
+        }
         public Reserva(Long idReserva, Long idCancha, String nombreCanchaForaneo, String estadoReserva, String cupon) {
             this(idReserva, idCancha, nombreCanchaForaneo, estadoReserva, cupon, null);
         }

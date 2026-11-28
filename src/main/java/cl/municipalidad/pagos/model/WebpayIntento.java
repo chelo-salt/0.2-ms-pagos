@@ -23,6 +23,7 @@ public class WebpayIntento {
     private String nombreCancha;
     private int monto;
     private Integer montoPorBloque;
+    private Integer descuentoEquipamiento;
     @Column(unique = true, length = 26)
     private String orden;
     @Column(length = 100)

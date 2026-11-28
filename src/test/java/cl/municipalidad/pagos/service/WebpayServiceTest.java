@@ -105,6 +105,36 @@ class WebpayServiceTest {
     }
 
     @Test
+    void cobraCanchaEImplementosEnUnaOrdenYConfirmaElDescuento() {
+        when(reservas.consultarReservas(7L)).thenReturn(List.of(new ReservasClient.Reserva(
+                12L, 3L, "Cancha municipal", "PENDIENTE", "SANMIGUEL", "grupo",
+                List.of(new ReservasClient.Implemento(2, 2500)))));
+        when(intentos.bloquearReserva(12L)).thenReturn(Optional.empty());
+        var captor = org.mockito.ArgumentCaptor.forClass(WebpayIntento.class);
+        when(intentos.saveAndFlush(any(WebpayIntento.class))).thenAnswer(invocation -> invocation.getArgument(0));
+        when(webpay.iniciar(anyString(), eq(18000), anyString())).thenReturn("token-carrito");
+
+        assertEquals("token-carrito", service.iniciar(12L, 7L, false).token());
+        verify(webpay).iniciar(anyString(), eq(18000), anyString());
+
+        verify(intentos).saveAndFlush(captor.capture());
+        var intentoMixto = captor.getValue();
+        var ordenMixta = intentoMixto.getOrden();
+        when(intentos.findByOrden(ordenMixta)).thenReturn(Optional.of(intentoMixto));
+        when(intentos.bloquearReserva(12L)).thenReturn(Optional.of(intentoMixto));
+        when(webpay.confirmar("token-carrito"))
+                .thenReturn(new WebpayClient.Resultado(ordenMixta, ordenMixta, 18000, "AUTHORIZED", 0));
+        when(pagos.saveAndFlush(any(PagosModel.class))).thenAnswer(invocation -> {
+            PagosModel pago = invocation.getArgument(0);
+            pago.setId(21L);
+            return pago;
+        });
+
+        assertTrue(service.confirmar(ordenMixta, 7L).aprobado());
+        verify(reservas).confirmarReservaMixta(12L, ordenMixta, 13500, 10);
+    }
+
+    @Test
     void cobraTodosLosBloquesYAplicaElMayorDescuento() {
         when(reservas.consultarReservas(7L)).thenReturn(List.of(
                 new ReservasClient.Reserva(12L, 3L, "Cancha municipal", "PENDIENTE", "SANMIGUEL", "grupo"),

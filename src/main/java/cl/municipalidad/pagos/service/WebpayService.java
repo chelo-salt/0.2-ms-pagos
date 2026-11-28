@@ -51,11 +51,15 @@ public class WebpayService {
     @Transactional
     public Inicio iniciar(Long idReserva, Long usuario, boolean reiniciar) {
         verificarConfiguracion();
-        var reserva = reservas.consultarReservas(usuario).stream()
+        var historial = reservas.consultarReservas(usuario);
+        var reserva = historial.stream()
                 .filter(item -> idReserva.equals(item.idReserva()))
                 .findFirst()
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Reserva no encontrada."));
-        if (!"PENDIENTE".equals(reserva.estadoReserva())) {
+        var bloques = reserva.carrito() == null ? java.util.List.of(reserva) : historial.stream()
+                .filter(bloque -> reserva.carrito().equals(bloque.carrito())).toList();
+        var ancla = bloques.stream().mapToLong(ReservasClient.Reserva::idReserva).min().orElseThrow();
+        if (idReserva != ancla || bloques.stream().anyMatch(bloque -> !"PENDIENTE".equals(bloque.estadoReserva()))) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "La reserva debe estar pendiente y vigente.");
         }
 
@@ -66,7 +70,10 @@ public class WebpayService {
             nuevo.setCanchaId(reserva.idCancha());
             nuevo.setNombreCancha(reserva.nombreCanchaForaneo() == null
                     ? "Cancha " + reserva.idCancha() : reserva.nombreCanchaForaneo());
-            nuevo.setMonto("SANMIGUEL".equals(reserva.cupon()) ? monto - (int) Math.round(monto * 0.10) : monto);
+            int descuento = Math.max("SANMIGUEL".equals(reserva.cupon()) ? 10 : 0, reservas.descuentoBeneficio());
+            int montoBloque = monto - (int) Math.round(monto * (descuento / 100.0));
+            nuevo.setMontoPorBloque(montoBloque);
+            nuevo.setMonto(Math.multiplyExact(montoBloque, bloques.size()));
             return intentos.saveAndFlush(nuevo);
         });
         boolean renovar = intento.getToken() == null || intento.isRechazado();
@@ -94,7 +101,7 @@ public class WebpayService {
         verificarConfiguracion();
         boolean recibido = orden != null && token != null && intentos.findByOrden(orden)
                 .filter(intento -> token.equals(intento.getToken())).isPresent();
-        return URI.create(origen + "/mis-reservas?webpay=" + (recibido ? orden : "cancelado"));
+        return URI.create(origen + "/carrito?webpay=" + (recibido ? orden : "cancelado"));
     }
 
     @Transactional
@@ -124,7 +131,8 @@ public class WebpayService {
                 intento.getNombreCancha(), LocalDate.now(ZoneId.of("America/Santiago")));
         intento.setPagoId(pagos.saveAndFlush(pago).getId());
         try {
-            reservas.confirmarReserva(intento.getReservaId(), orden);
+            if (intento.getMontoPorBloque() == null) reservas.confirmarReserva(intento.getReservaId(), orden);
+            else reservas.confirmarReserva(intento.getReservaId(), orden, intento.getMontoPorBloque());
         } catch (HttpClientErrorException.Conflict error) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Webpay aprobó el pago de prueba, pero la reserva ya no está vigente.");
         }

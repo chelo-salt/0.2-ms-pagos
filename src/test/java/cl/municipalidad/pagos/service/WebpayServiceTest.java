@@ -103,4 +103,18 @@ class WebpayServiceTest {
         assertEquals(ORDEN, service.iniciar(12L, 7L, true).ordenConfirmada());
         verify(webpay, never()).iniciar(anyString(), anyInt(), anyString());
     }
+
+    @Test
+    void cobraTodosLosBloquesYAplicaElMayorDescuento() {
+        when(reservas.consultarReservas(7L)).thenReturn(List.of(
+                new ReservasClient.Reserva(12L, 3L, "Cancha municipal", "PENDIENTE", "SANMIGUEL", "grupo"),
+                new ReservasClient.Reserva(13L, 3L, "Cancha municipal", "PENDIENTE", "SANMIGUEL", "grupo")));
+        when(intentos.bloquearReserva(12L)).thenReturn(Optional.empty());
+        when(intentos.saveAndFlush(any(WebpayIntento.class))).thenAnswer(invocation -> invocation.getArgument(0));
+        when(reservas.descuentoBeneficio()).thenReturn(20);
+        when(webpay.iniciar(anyString(), eq(24000), anyString())).thenReturn("token-carrito");
+
+        assertEquals("token-carrito", service.iniciar(12L, 7L, false).token());
+        assertThrows(ResponseStatusException.class, () -> service.iniciar(13L, 7L, false));
+    }
 }

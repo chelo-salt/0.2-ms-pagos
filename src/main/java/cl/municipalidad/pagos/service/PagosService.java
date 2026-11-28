@@ -3,6 +3,7 @@ package cl.municipalidad.pagos.service;
 import java.time.LocalDate;
 
 import org.springframework.stereotype.Service;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.server.ResponseStatusException;
@@ -28,8 +29,15 @@ public class PagosService {
     private final CanchaClient canchaClient;     
     private final ReservasClient reservasClient; 
 
+    @Value("${WEBPAY_TEST_ORIGIN:}")
+    private String webpayOrigen;
+
     @Transactional
     public DtoPagosResponse guardarPagos(DtoPagosRequest request) {
+        if (webpayOrigen != null && !webpayOrigen.isBlank()) {
+            throw new ResponseStatusException(org.springframework.http.HttpStatus.FORBIDDEN,
+                    "Inicia el pago de la reserva desde Webpay.");
+        }
         
         Long canchaId = request.getIdCancha(); 
         CanchaClientResponse cancha;

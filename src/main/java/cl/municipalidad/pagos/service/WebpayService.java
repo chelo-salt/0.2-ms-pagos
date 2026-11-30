@@ -40,7 +40,7 @@ public class WebpayService {
     private String clave;
 
     public boolean habilitado() {
-        return !origen.isBlank() && !comercio.isBlank() && !clave.isBlank() && monto > 0;
+        return !origen.isBlank() && !comercio.isBlank() && !clave.isBlank();
     }
 
     public int consultarMonto() {
@@ -70,16 +70,20 @@ public class WebpayService {
             nuevo.setNombreCancha(reserva.nombreCanchaForaneo() == null
                     ? "Cancha " + reserva.idCancha() : reserva.nombreCanchaForaneo());
             int descuento = Math.max("SANMIGUEL".equals(reserva.cupon()) ? 10 : 0, reservas.descuentoBeneficio());
-            int montoBloque = conDescuento(monto, descuento);
-            int total = Math.multiplyExact(montoBloque, bloques.size());
+            int total = 0;
             for (var bloque : bloques) {
+                Integer precioBloque = bloque.precioBloque();
+                if (precioBloque == null || precioBloque <= 0) {
+                    throw new ResponseStatusException(HttpStatus.CONFLICT,
+                            "La reserva no tiene una tarifa por cancha. Vuelve a reservar el bloque.");
+                }
+                total = Math.addExact(total, conDescuento(precioBloque, descuento));
                 for (var implemento : bloque.implementos()) {
                     int precio = conDescuento(implemento.precioUnitario(), descuento);
                     total = Math.addExact(total, Math.multiplyExact(precio, implemento.cantidad()));
-                    nuevo.setDescuentoEquipamiento(descuento);
                 }
             }
-            nuevo.setMontoPorBloque(montoBloque);
+            nuevo.setDescuentoEquipamiento(descuento);
             nuevo.setMonto(total);
             return intentos.saveAndFlush(nuevo);
         });
@@ -138,7 +142,9 @@ public class WebpayService {
                 intento.getNombreCancha(), LocalDate.now(ZoneId.of("America/Santiago")));
         intento.setPagoId(pagos.saveAndFlush(pago).getId());
         try {
-            if (intento.getDescuentoEquipamiento() != null) {
+            if (intento.getMontoPorBloque() == null && intento.getDescuentoEquipamiento() != null) {
+                reservas.confirmarReservaConTarifas(intento.getReservaId(), orden, intento.getDescuentoEquipamiento());
+            } else if (intento.getDescuentoEquipamiento() != null) {
                 reservas.confirmarReservaMixta(intento.getReservaId(), orden, intento.getMontoPorBloque(), intento.getDescuentoEquipamiento());
             }
             else if (intento.getMontoPorBloque() == null) reservas.confirmarReserva(intento.getReservaId(), orden);

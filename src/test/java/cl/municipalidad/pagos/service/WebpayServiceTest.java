@@ -119,7 +119,7 @@ class WebpayServiceTest {
     void cobraCanchaEImplementosEnUnaOrdenYConfirmaElDescuento() {
         when(reservas.consultarReservas(7L)).thenReturn(List.of(new ReservasClient.Reserva(
                 12L, 3L, "Cancha municipal", "PENDIENTE", "SANMIGUEL", "grupo",
-                List.of(new ReservasClient.Implemento(2, 2500)))));
+                List.of(new ReservasClient.Implemento(2, 2500)), 15000)));
         when(intentos.bloquearReserva(12L)).thenReturn(Optional.empty());
         var captor = org.mockito.ArgumentCaptor.forClass(WebpayIntento.class);
         when(intentos.saveAndFlush(any(WebpayIntento.class))).thenAnswer(invocation -> invocation.getArgument(0));
@@ -142,14 +142,14 @@ class WebpayServiceTest {
         });
 
         assertTrue(service.confirmar(ordenMixta, 7L).aprobado());
-        verify(reservas).confirmarReservaMixta(12L, ordenMixta, 13500, 10);
+        verify(reservas).confirmarReservaConTarifas(12L, ordenMixta, 10);
     }
 
     @Test
     void cobraTodosLosBloquesYAplicaElMayorDescuento() {
         when(reservas.consultarReservas(7L)).thenReturn(List.of(
-                new ReservasClient.Reserva(12L, 3L, "Cancha municipal", "PENDIENTE", "SANMIGUEL", "grupo"),
-                new ReservasClient.Reserva(13L, 3L, "Cancha municipal", "PENDIENTE", "SANMIGUEL", "grupo")));
+                new ReservasClient.Reserva(12L, 3L, "Cancha municipal", "PENDIENTE", "SANMIGUEL", "grupo", List.of(), 10000),
+                new ReservasClient.Reserva(13L, 4L, "Cancha vecinal", "PENDIENTE", "SANMIGUEL", "grupo", List.of(), 20000)));
         when(intentos.bloquearReserva(12L)).thenReturn(Optional.empty());
         when(intentos.saveAndFlush(any(WebpayIntento.class))).thenAnswer(invocation -> invocation.getArgument(0));
         when(reservas.descuentoBeneficio()).thenReturn(20);

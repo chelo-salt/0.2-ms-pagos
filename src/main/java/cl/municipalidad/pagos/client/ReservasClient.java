@@ -67,16 +67,23 @@ public class ReservasClient {
                 .body(new ParameterizedTypeReference<List<Reserva>>() {});
     }
 
+    public void confirmarReservaConTarifas(Long idReserva, String orden, int descuento) {
+        restClientReservas.put().uri("/api/v1/reservas/internal/{id}/confirmar-pago", idReserva)
+                .header("X-Referencia-Pago", orden)
+                .header("X-Descuento-Porcentaje", Integer.toString(descuento))
+                .retrieve().toBodilessEntity();
+    }
+
     public record Implemento(int cantidad, int precioUnitario) {}
 
     public record Reserva(Long idReserva, Long idCancha, String nombreCanchaForaneo, String estadoReserva,
-                          String cupon, String carrito, List<Implemento> implementos) {
+                          String cupon, String carrito, List<Implemento> implementos, Integer precioBloque) {
         public Reserva {
             if (implementos == null) implementos = List.of();
         }
 
         public Reserva(Long idReserva, Long idCancha, String nombreCanchaForaneo, String estadoReserva, String cupon, String carrito) {
-            this(idReserva, idCancha, nombreCanchaForaneo, estadoReserva, cupon, carrito, List.of());
+            this(idReserva, idCancha, nombreCanchaForaneo, estadoReserva, cupon, carrito, List.of(), null);
         }
         public Reserva(Long idReserva, Long idCancha, String nombreCanchaForaneo, String estadoReserva, String cupon) {
             this(idReserva, idCancha, nombreCanchaForaneo, estadoReserva, cupon, null);

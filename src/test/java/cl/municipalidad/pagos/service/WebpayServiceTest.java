@@ -46,6 +46,17 @@ class WebpayServiceTest {
     }
 
     @Test
+    void publicaLaTarifaAunqueWebpayEsteDeshabilitado() {
+        ReflectionTestUtils.setField(service, "clave", "");
+
+        assertEquals(15000, service.consultarMonto());
+        assertFalse(service.habilitado());
+        var error = assertThrows(ResponseStatusException.class, () -> service.iniciar(12L, 7L, false));
+        assertEquals(503, error.getStatusCode().value());
+        verifyNoInteractions(webpay, reservas, pagos);
+    }
+
+    @Test
     void exigeLaOrdenSesionYMontoRegistrados() {
         when(intentos.bloquearReserva(12L)).thenReturn(Optional.of(intento));
         when(webpay.confirmar(intento.getToken()))

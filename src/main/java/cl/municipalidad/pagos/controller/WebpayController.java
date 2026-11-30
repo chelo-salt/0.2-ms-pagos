@@ -18,7 +18,7 @@ public class WebpayController {
 
     @GetMapping("/tarifa")
     public Tarifa consultarTarifa() {
-        return new Tarifa(webpay.consultarMonto());
+        return new Tarifa(webpay.consultarMonto(), webpay.habilitado());
     }
 
     @PostMapping("/reservas/{id}")
@@ -44,5 +44,5 @@ public class WebpayController {
         throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Vuelve a iniciar sesión.");
     }
 
-    public record Tarifa(int monto) {}
+    public record Tarifa(int monto, boolean pagoHabilitado) {}
 }

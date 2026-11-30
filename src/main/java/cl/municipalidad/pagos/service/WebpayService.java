@@ -44,7 +44,6 @@ public class WebpayService {
     }
 
     public int consultarMonto() {
-        verificarConfiguracion();
         return monto;
     }
 
